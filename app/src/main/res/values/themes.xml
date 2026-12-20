@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Base.Theme.KaoyanByok" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#0F7B6C</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:windowBackground">@color/window_splash_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.KaoyanByok" parent="Base.Theme.KaoyanByok" />
+</resources>

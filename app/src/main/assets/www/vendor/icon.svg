@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="squircleClip">
+      <rect width="512" height="512" rx="116" />
+    </clipPath>
+
+    <linearGradient id="bgBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F9FBFB" />
+      <stop offset="52%" stop-color="#EDF3F3" />
+      <stop offset="100%" stop-color="#DFECEA" />
+    </linearGradient>
+
+    <radialGradient id="bloomPeach" cx="14%" cy="10%" r="58%">
+      <stop offset="0%" stop-color="#F6CBA6" stop-opacity="0.44" />
+      <stop offset="100%" stop-color="#F6CBA6" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="bloomSky" cx="88%" cy="16%" r="58%">
+      <stop offset="0%" stop-color="#B4DBEB" stop-opacity="0.50" />
+      <stop offset="100%" stop-color="#B4DBEB" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="bloomMint" cx="82%" cy="90%" r="64%">
+      <stop offset="0%" stop-color="#A7E3CE" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#A7E3CE" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="bloomBlush" cx="10%" cy="88%" r="48%">
+      <stop offset="0%" stop-color="#F0CECE" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#F0CECE" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="domeSheen" cx="41%" cy="13%" r="54%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#0F7B6C" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.72" />
+    </linearGradient>
+
+    <linearGradient id="triLight" x1="-120" y1="0" x2="144" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7CE" />
+      <stop offset="100%" stop-color="#9CF2E2" />
+    </linearGradient>
+
+    <linearGradient id="triMid" x1="-120" y1="0" x2="144" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#149B86" />
+      <stop offset="100%" stop-color="#2EC4AC" />
+    </linearGradient>
+
+    <linearGradient id="triDeep" x1="-120" y1="0" x2="144" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B5D52" />
+      <stop offset="100%" stop-color="#0F7B6C" />
+    </linearGradient>
+
+    <filter id="emblemShadow" x="-22%" y="-22%" width="144%" height="144%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0B4A42" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#squircleClip)">
+    <rect width="512" height="512" fill="url(#bgBase)" />
+    <rect width="512" height="512" fill="url(#bloomPeach)" />
+    <rect width="512" height="512" fill="url(#bloomSky)" />
+    <rect width="512" height="512" fill="url(#bloomMint)" />
+    <rect width="512" height="512" fill="url(#bloomBlush)" />
+
+    <circle cx="256" cy="256" r="196" fill="none" stroke="#0F7B6C" stroke-width="1.5" stroke-opacity="0.075" />
+    <path d="M-30 372 C 110 130, 250 130, 390 372 S 550 440, 560 220" fill="none" stroke="#0F7B6C" stroke-width="2" stroke-opacity="0.07" stroke-linecap="round" />
+
+    <ellipse cx="210" cy="68" rx="260" ry="135" fill="url(#domeSheen)" />
+
+    <g id="emblem" filter="url(#emblemShadow)">
+      <g transform="translate(256 286)">
+        <path d="M0 -27.71 L-48 55.43 L144 55.43 L120 96.99 L-120 96.99 L-48 -27.71 Z" fill="url(#triLight)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" transform="rotate(240)" />
+        <path d="M0 -27.71 L-48 55.43 L144 55.43 L120 96.99 L-120 96.99 L-48 -27.71 Z" fill="url(#triMid)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" transform="rotate(120)" />
+        <path d="M0 -27.71 L-48 55.43 L144 55.43 L120 96.99 L-120 96.99 L-48 -27.71 Z" fill="url(#triDeep)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+      </g>
+    </g>
+
+    <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="url(#rimStroke)" stroke-width="4" />
+  </g>
+</svg>

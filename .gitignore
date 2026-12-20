@@ -1,0 +1,31 @@
+# Gradle & Android build artifacts
+*.iml
+.gradle/
+/build/
+/app/build/
+/app/release/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+*.apk
+*.aab
+
+# Signing keys & secrets
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+
+# IDE & OS metadata
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+Thumbs.db
+desktop.ini

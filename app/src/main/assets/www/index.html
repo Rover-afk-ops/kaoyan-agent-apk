@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta id="meta-theme-color" name="theme-color" content="#EEF1F2" />
+  <title>考研工作台 · BYOK 智能体</title>
+  <link rel="icon" href="./vendor/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
+  <script>
+    (function () {
+      var r = document.documentElement;
+      try {
+        var pref = localStorage.getItem("kaoyan_byok_theme_pref") || "light";
+        var eff = pref;
+        if (pref === "system") {
+          eff = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        } else if (eff !== "dark" && eff !== "light" && eff !== "paper") {
+          eff = "light";
+        }
+        r.setAttribute("data-theme", eff);
+        var meta = document.getElementById("meta-theme-color");
+        if (meta) {
+          meta.setAttribute("content", eff === "dark" ? "#121B1F" : eff === "paper" ? "#F6F1E7" : "#EEF1F2");
+        }
+        if (window.KaoyanByokNative && typeof window.KaoyanByokNative.setTheme === "function") {
+          window.KaoyanByokNative.setTheme(eff);
+        }
+      } catch (e) {}
+      try {
+        if (window.KaoyanByokNative && typeof window.KaoyanByokNative.getSafeInsetsJson === "function") {
+          var ins = JSON.parse(window.KaoyanByokNative.getSafeInsetsJson() || "{}");
+          r.classList.add("kaoyan-native-shell");
+          r.style.setProperty("--native-safe-top", (Number(ins.top) || 0) + "px");
+          r.style.setProperty("--native-safe-bottom", (Number(ins.bottom) || 0) + "px");
+          r.style.setProperty("--native-safe-left", (Number(ins.left) || 0) + "px");
+          r.style.setProperty("--native-safe-right", (Number(ins.right) || 0) + "px");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <!-- 归档写入权限确认弹窗 -->
+  <div id="write-mode-modal" class="modal-overlay sheet-overlay hidden">
+    <div class="modal-card sheet-card glass glass-strong lens" role="dialog" aria-modal="true" aria-labelledby="write-modal-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="write-modal-title" class="modal-title-row">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <span>开启自动归档写入模式</span>
+          </h2>
+          <p class="modal-sub">
+            只读模式下 AI 每次写入错题/笔记都会弹出审批卡片；开启归档后可直接写入本机错题本与 FSRS 进度。
+          </p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-write-once" type="button" class="btn-write-primary">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          <span class="action-btn-copy">
+            <strong>单次自动归档（推荐）</strong>
+            <small>本轮对话结束后自动切回只读审批</small>
+          </span>
+        </button>
+        <button id="btn-write-timed" type="button" class="btn-write-secondary">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15.5 14" />
+          </svg>
+          <span class="action-btn-copy">
+            <strong>持续归档（30 分钟）</strong>
+            <small>适合连续批改或复刷多道错题，到期自动回落只读</small>
+          </span>
+        </button>
+        <button id="btn-write-cancel" type="button" class="btn-write-cancel">
+          取消（保持只读安全审批）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 附件来源选择弹窗（相册 / 相机 / 文件三合一） -->
+  <div id="attach-modal" class="modal-overlay sheet-overlay hidden">
+    <div class="modal-card sheet-card attach-sheet-card glass glass-strong lens" role="dialog" aria-modal="true" aria-labelledby="attach-modal-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 id="attach-modal-title" class="sr-only">选择附件来源</h2>
+      <div class="attach-tile-grid">
+        <span class="attach-tile attach-wrap" title="直接打开手机相册选图">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+          <span class="attach-tile-label">相册</span>
+          <input
+            id="file-input-gallery"
+            class="native-file-overlay"
+            type="file"
+            accept="image/*"
+            multiple
+            aria-label="从相册选择图片"
+          />
+        </span>
+        <span class="attach-tile attach-wrap" title="直接打开相机拍题">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <span class="attach-tile-label">相机</span>
+          <input
+            id="file-input-camera"
+            class="native-file-overlay"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            aria-label="使用相机拍照"
+          />
+        </span>
+        <span class="attach-tile attach-wrap" title="打开文件管理选择 PDF 或文档">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+          </svg>
+          <span class="attach-tile-label">文件</span>
+          <input
+            id="file-input"
+            class="native-file-overlay"
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            multiple
+            aria-label="从文件管理选择 PDF 或文档"
+          />
+        </span>
+      </div>
+      <div class="attach-sheet-quality">
+        <span class="attach-quality-label">图片压缩画质</span>
+        <div class="attach-quality-pills" role="group" aria-label="选择图片压缩清晰度">
+          <button type="button" class="attach-q-btn" data-img-dim="1200">极速 1200</button>
+          <button type="button" class="attach-q-btn active" data-img-dim="1600">均衡 1600</button>
+          <button type="button" class="attach-q-btn" data-img-dim="2048">高清 2048</button>
+        </div>
+      </div>
+      <p class="attach-sheet-hint">相册选图 / 相机拍题支持框选裁切 · 文件支持 PDF/MD/TXT</p>
+    </div>
+  </div>
+
+  <!-- BYOK API、模型、思考强度与备考赛道配置面板 -->
+  <div id="api-modal" class="modal-overlay sheet-overlay hidden">
+    <div class="modal-card sheet-card api-sheet-card glass glass-strong lens" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="api-modal-title" class="modal-title-row">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z" />
+              <path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9Z" />
+            </svg>
+            <span>API 与模型配置</span>
+          </h2>
+          <p class="sheet-sub">支持多配置切换 · 本机直连厂商接口</p>
+        </div>
+        <button id="btn-api-modal-close" type="button" class="btn-icon-sm glass glass-clear" aria-label="关闭配置">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-scroll api-sheet-scroll">
+        <!-- 隐私保障提示 -->
+        <div class="privacy-banner">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span>API Key 与错题数据 100% 仅保存在本机，直连厂商接口，不经第三方中转。</span>
+        </div>
+
+        <!-- 多配置切换栏 -->
+        <div class="api-section">
+          <div class="api-section-head">
+            <span class="sheet-section-title">已保存的配置方案</span>
+            <div class="profile-head-actions">
+              <button id="btn-profile-add" type="button" class="mini-pill-btn">+ 新建</button>
+              <button id="btn-profile-del" type="button" class="mini-pill-btn danger">删除当前</button>
+            </div>
+          </div>
+          <div id="profile-pills" class="profile-pills"></div>
+        </div>
+
+        <!-- 一键预设厂商 -->
+        <div class="api-section">
+          <span class="sheet-section-title">一键填入官方 / 聚合预设</span>
+          <div id="preset-chips" class="preset-chips"></div>
+          <p id="preset-doc-hint" class="field-hint"></p>
+        </div>
+
+        <!-- 连接参数 -->
+        <div class="api-form-grid">
+          <label class="field-group">
+            <span class="field-label">方案名称</span>
+            <input id="api-profile-name" type="text" class="field-input" placeholder="例如：DeepSeek 刷题主力" />
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">接口协议</span>
+            <select id="api-protocol" class="field-input field-select">
+              <option value="openai">OpenAI 兼容（DeepSeek / 硅基 / 百炼 / OpenRouter / OneAPI）</option>
+              <option value="gemini">Google Gemini 原生</option>
+              <option value="anthropic">Anthropic Claude 原生</option>
+            </select>
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">Base URL（接口地址）</span>
+            <input id="api-base-url" type="url" class="field-input font-mono" placeholder="https://api.deepseek.com/v1" autocomplete="off" />
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">API Key（仅存本机）</span>
+            <div class="field-input-row">
+              <input id="api-key-input" type="password" class="field-input font-mono" placeholder="sk-..." autocomplete="off" />
+              <button id="btn-toggle-key-vis" type="button" class="btn-field-addon" title="显示/隐藏密钥">显示</button>
+            </div>
+          </label>
+
+          <div class="field-group">
+            <div class="api-section-head">
+              <span class="field-label">模型 ID</span>
+              <button id="btn-fetch-models" type="button" class="mini-pill-btn">拉取模型列表</button>
+            </div>
+            <input id="api-model-input" type="text" class="field-input font-mono" placeholder="输入或从下方选择模型 ID" autocomplete="off" />
+            <select id="api-model-select" class="field-input field-select">
+              <option value="">— 快速选择推荐或已拉取模型 —</option>
+            </select>
+            <div id="api-model-caps" class="model-caps-row"></div>
+          </div>
+
+          <!-- 测试连接 -->
+          <div class="api-test-row">
+            <button id="btn-test-conn" type="button" class="btn-write-secondary api-test-btn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+              <span>测试连接</span>
+            </button>
+            <span id="api-test-status" class="api-test-status"></span>
+          </div>
+        </div>
+
+        <!-- 流光思考强度滑动条 -->
+        <section id="effort-panel" class="effort-panel" aria-label="思考强度调节">
+          <div class="effort-header">
+            <div class="effort-label-group">
+              <span class="effort-title">思考强度</span>
+              <strong id="effort-value-label" class="effort-value">中</strong>
+            </div>
+            <kbd id="effort-hotkey" class="effort-hotkey" title="快捷键循环切换思考强度">Alt+T</kbd>
+          </div>
+          <div id="effort-slider-wrap" class="effort-slider-wrap" style="--effort-ratio: 0.6667;">
+            <div class="effort-track" aria-hidden="true">
+              <div class="effort-fill">
+                <div class="effort-sparkles"></div>
+              </div>
+            </div>
+            <div class="effort-thumb" aria-hidden="true"></div>
+            <input
+              id="effort-range"
+              class="effort-range-input"
+              type="range"
+              min="0"
+              max="3"
+              step="1"
+              value="2"
+              aria-label="调节思考强度"
+            />
+          </div>
+          <div id="effort-ticks" class="effort-ticks" role="group" aria-label="思考强度档位"></div>
+          <div id="effort-note" class="effort-auto-note">适用于 Gemini 2.5、Claude 3.7/4 及 OpenAI 推理模型；其余模型自动忽略</div>
+        </section>
+
+        <!-- 智能体工具模式 & 备考赛道 -->
+        <div class="api-pref-card">
+          <div class="pref-row">
+            <div class="pref-copy">
+              <strong>智能体工具模式</strong>
+              <small>启用本地数学验算、2D 画图、FSRS 错题库与按需技能</small>
+            </div>
+            <label class="toggle-switch" aria-label="切换智能体工具模式">
+              <input id="chk-agent-mode" type="checkbox" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="pref-divider"></div>
+
+          <div class="pref-stack">
+            <span class="field-label">数学考研赛道</span>
+            <div id="track-math-pills" class="seg-pills-2" role="group" aria-label="选择数学赛道">
+              <button type="button" class="seg-pill-btn active" data-math-track="math123">数一 / 数二 / 数三</button>
+              <button type="button" class="seg-pill-btn" data-math-track="math_pro">数分 / 高代（专业课）</button>
+            </div>
+          </div>
+
+          <div class="pref-stack">
+            <span class="field-label">英语考研赛道</span>
+            <div id="track-en-pills" class="seg-pills-2" role="group" aria-label="选择英语赛道">
+              <button type="button" class="seg-pill-btn active" data-en-track="en1">英语一</button>
+              <button type="button" class="seg-pill-btn" data-en-track="en2">英语二</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions api-modal-footer">
+        <button id="btn-api-save" type="button" class="btn-accent-primary">保存并启用当前配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 技能 SKILL.md 编辑器弹窗 -->
+  <div id="skill-modal" class="modal-overlay sheet-overlay hidden">
+    <div class="modal-card sheet-card skill-sheet-card glass glass-strong lens" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="skill-modal-title" class="modal-title-row">
+            <span id="skill-modal-name">编辑技能</span>
+            <span id="skill-modal-badge" class="skill-owned-badge hidden">已自定义</span>
+          </h2>
+          <p id="skill-modal-desc" class="sheet-sub"></p>
+        </div>
+        <button id="btn-skill-modal-close" type="button" class="btn-icon-sm glass glass-clear" aria-label="关闭技能编辑">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <textarea id="skill-editor-textarea" class="skill-editor-textarea" spellcheck="false"></textarea>
+      <div class="modal-actions modal-actions-row">
+        <button id="btn-skill-reset" type="button" class="btn-write-secondary">恢复内置默认</button>
+        <button id="btn-skill-save" type="button" class="btn-accent-primary">保存自定义技能</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拍题框选裁切与旋转弹窗 -->
+  <div id="crop-modal" class="modal-overlay crop-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="crop-modal-title">
+    <div class="crop-shell glass glass-strong">
+      <div class="crop-header">
+        <div class="crop-title-group">
+          <h2 id="crop-modal-title" class="crop-title">框选题目区域</h2>
+          <small id="crop-dim-hint" class="crop-dim-hint">拖动四角或四边精准框出单道题</small>
+        </div>
+        <button id="btn-crop-close" type="button" class="btn-icon-sm glass glass-clear" aria-label="取消裁切">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div id="crop-stage" class="crop-stage">
+        <canvas id="crop-canvas" class="crop-canvas"></canvas>
+      </div>
+      <div class="crop-tools">
+        <button id="btn-crop-rot-left" type="button" class="crop-tool-btn" title="向左旋转 90°">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>左转</span>
+        </button>
+        <button id="btn-crop-rot-right" type="button" class="crop-tool-btn" title="向右旋转 90°">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span>右转</span>
+        </button>
+        <button id="btn-crop-reset" type="button" class="crop-tool-btn" title="重置为完整原图">
+          <span>重置全图</span>
+        </button>
+      </div>
+      <div class="crop-footer">
+        <button id="btn-crop-original" type="button" class="btn-write-secondary crop-foot-btn">使用原图</button>
+        <button id="btn-crop-confirm" type="button" class="btn-accent-primary crop-foot-btn">确认裁切</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图片 / SVG 函数图全屏灯箱 -->
+  <div id="lightbox-modal" class="modal-overlay lightbox-overlay hidden" role="dialog" aria-modal="true" aria-label="图表与图片预览">
+    <div class="lightbox-toolbar glass glass-strong">
+      <span id="lightbox-title" class="lightbox-title">预览</span>
+      <div class="lightbox-actions">
+        <button id="btn-lightbox-save" type="button" class="btn-ghost-sm">保存图片</button>
+        <button id="btn-lightbox-close" type="button" class="btn-icon-sm glass glass-clear" aria-label="关闭预览">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage"></div>
+  </div>
+
+  <!-- 全局轻提示 -->
+  <div id="toast" class="toast glass glass-strong hidden" role="status"></div>
+
+  <div class="app-shell">
+    <!-- 液态玻璃三栏标签侧边栏 -->
+    <aside id="sidebar" class="sidebar glass glass-strong" aria-label="会话、错题本与技能">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <span class="sidebar-brand-mark glass glass-clear" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+              <g transform="translate(32 36.7)">
+                <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.34" transform="rotate(240)" />
+                <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.62" transform="rotate(120)" />
+                <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.98" />
+              </g>
+            </svg>
+          </span>
+          <span class="sidebar-brand-text">
+            <strong class="sidebar-brand-name">考研工作台</strong>
+            <small class="sidebar-brand-sub">BYOK · 本机智能体</small>
+          </span>
+        </div>
+        <button id="btn-drawer-close" type="button" class="btn-icon-sm glass glass-clear btn-drawer-close" aria-label="关闭侧边栏">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 侧边栏 3 标签切换：会话 | 错题本 | 记忆与技能 -->
+      <nav class="sidebar-tabs" role="tablist" aria-label="工作台面板切换">
+        <button id="tab-btn-threads" type="button" class="sidebar-tab active" role="tab" aria-selected="true" data-tab="threads">会话</button>
+        <button id="tab-btn-mistakes" type="button" class="sidebar-tab" role="tab" aria-selected="false" data-tab="mistakes">
+          <span>错题本</span>
+          <span id="sidebar-due-badge" class="tab-due-badge hidden">0</span>
+        </button>
+        <button id="tab-btn-vault" type="button" class="sidebar-tab" role="tab" aria-selected="false" data-tab="vault">记忆与技能</button>
+      </nav>
+
+      <!-- Tab 1: 会话列表 -->
+      <section id="panel-tab-threads" class="sidebar-tab-panel" role="tabpanel">
+        <div class="sidebar-top">
+          <button id="btn-new-thread-side" type="button" class="btn-new-thread-side">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>开启新对话</span>
+          </button>
+
+          <div class="thread-toolbar">
+            <div class="thread-search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="thread-search" type="search" class="thread-search" placeholder="搜索历史会话" autocomplete="off" />
+            </div>
+            <div class="filter-pills" role="group" aria-label="按科目筛选会话">
+              <button type="button" class="filter-pill active" data-filter="all">全部</button>
+              <button type="button" class="filter-pill" data-filter="math">数学</button>
+              <button type="button" class="filter-pill" data-filter="english">英语</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-panel">
+          <div class="sidebar-section-label">最近会话</div>
+          <div id="thread-list" class="thread-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: FSRS 错题本 -->
+      <section id="panel-tab-mistakes" class="sidebar-tab-panel hidden" role="tabpanel">
+        <div class="mistake-stats-card">
+          <div class="study-metrics-row">
+            <div class="study-metric is-due">
+              <small>今日到期</small>
+              <strong id="mistake-due-count">0</strong>
+            </div>
+            <div class="study-metric is-red">
+              <small>红灯</small>
+              <strong id="mistake-red-count">0</strong>
+            </div>
+            <div class="study-metric">
+              <small>错题总数</small>
+              <strong id="mistake-total-count">0</strong>
+            </div>
+          </div>
+          <div id="mistake-bar" class="study-mistake-bar" aria-label="错题灯色分布"></div>
+        </div>
+
+        <div class="mistake-filter-row" role="group" aria-label="筛选错题">
+          <button type="button" class="mistake-filter-pill active" data-mfilter="all">全部</button>
+          <button type="button" class="mistake-filter-pill" data-mfilter="due">到期</button>
+          <button type="button" class="mistake-filter-pill" data-mfilter="red">红灯</button>
+          <button type="button" class="mistake-filter-pill" data-mfilter="yellow">黄灯</button>
+          <button type="button" class="mistake-filter-pill" data-mfilter="green">绿灯</button>
+        </div>
+
+        <div id="mistake-list" class="vault-scroll-list"></div>
+
+        <button id="btn-export-obsidian" type="button" class="btn-sidebar-outline">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>导出 Obsidian Markdown</span>
+        </button>
+      </section>
+
+      <!-- Tab 3: 透明记忆卡 · SKILL.md · 备份诊断 -->
+      <section id="panel-tab-vault" class="sidebar-tab-panel hidden" role="tabpanel">
+        <div class="vault-scroll-list vault-sections">
+          <!-- 透明记忆卡 -->
+          <div class="vault-card">
+            <div class="vault-card-head">
+              <strong>AI 记得关于你的事</strong>
+              <span id="memory-count-pill" class="study-count-pill">0</span>
+            </div>
+            <form id="memory-add-form" class="memory-add-form">
+              <select id="memory-cat-select" class="memory-cat-select" aria-label="记忆分类">
+                <option value="weakness">薄弱红线</option>
+                <option value="habit">学习偏好</option>
+                <option value="progress">备考进度</option>
+                <option value="general">通用</option>
+              </select>
+              <input id="memory-add-input" type="text" class="memory-add-input" placeholder="记一条偏好或易错点…" maxlength="140" autocomplete="off" />
+              <button type="submit" class="study-add-btn" aria-label="添加记忆">+</button>
+            </form>
+            <div id="memory-list" class="memory-list"></div>
+          </div>
+
+          <!-- 内置考研技能 (SKILL.md) -->
+          <div class="vault-card">
+            <div class="vault-card-head">
+              <strong>内置考研技能 (SKILL.md)</strong>
+              <small class="vault-head-hint">点击可自定义</small>
+            </div>
+            <div id="skills-list" class="skills-list"></div>
+          </div>
+
+          <!-- 数据备份与诊断 -->
+          <div class="vault-card">
+            <div class="vault-card-head">
+              <strong>数据备份与诊断</strong>
+            </div>
+            <label class="backup-check-row">
+              <input id="chk-backup-keys" type="checkbox" />
+              <span>JSON 备份包含 API Key（默认脱敏不含）</span>
+            </label>
+            <div class="vault-btn-grid">
+              <button id="btn-export-backup" type="button" class="btn-study-pill">导出 JSON 备份</button>
+              <label class="btn-study-pill attach-wrap import-btn-label">
+                <span>导入 JSON 备份</span>
+                <input id="import-backup-input" class="native-file-overlay" type="file" accept=".json,application/json" />
+              </label>
+            </div>
+            <button id="btn-export-diag" type="button" class="btn-sidebar-outline">一键导出脱敏诊断日志</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="sidebar-footer">
+        <button id="btn-open-api-foot" type="button" class="btn-ghost-sm btn-status-foot" title="管理 API Key 与模型">
+          <span id="api-status-dot" class="conn-dot offline" aria-hidden="true"></span>
+          <span id="api-status-label">未配置 API</span>
+        </button>
+        <span id="app-version-label" class="sidebar-version">BYOK v1.0</span>
+      </div>
+    </aside>
+
+    <!-- 抽屉遮罩必须紧跟 sidebar 同级后方，且 .app-shell 严禁设置 z-index -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+    <!-- 主内容区 -->
+    <main id="main-pane" class="main-pane is-empty">
+      <!-- 分体式悬浮胶囊顶栏：菜单 | 标题 | 数学/英语切换 | 更多与主题 -->
+      <header class="topbar" aria-label="顶部导航">
+        <div class="topbar-left">
+          <button id="btn-menu" type="button" class="btn-icon-sm topbar-island glass lens btn-menu" aria-label="打开侧边栏" title="打开菜单">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
+
+          <span id="topbar-title" class="topbar-title-chip glass lens">考研工作台</span>
+        </div>
+
+        <div class="topbar-right">
+          <div id="subject-switch" class="subject-switch topbar-island glass lens" role="group" aria-label="当前科目切换" data-active="math">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button id="sub-math" type="button" class="seg-btn active" data-subject="math">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 3v17h17" />
+                <path d="M7 17c4.5 0 3.5-10 10-10" />
+                <circle cx="17" cy="7" r="2" fill="currentColor" stroke="none" />
+              </svg>
+              <span>数学</span>
+            </button>
+            <button id="sub-english" type="button" class="seg-btn" data-subject="english">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m5 8 6 6" />
+                <path d="m4 14 6-6 2-3" />
+                <path d="M2 5h12" />
+                <path d="M7 2h1" />
+                <path d="m22 22-5-10-5 10" />
+                <path d="M14 18h6" />
+              </svg>
+              <span>英语</span>
+            </button>
+          </div>
+
+          <div class="theme-menu-wrap">
+            <button id="btn-theme-trigger" type="button" class="btn-icon-sm topbar-island glass lens" aria-label="更多与主题" aria-haspopup="true" aria-expanded="false" title="更多操作与主题">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+            </button>
+            <div id="theme-popover" class="theme-popover glass glass-strong hidden" role="menu" aria-label="更多与外观主题">
+              <button id="btn-new-thread" type="button" class="popover-action-btn" role="menuitem">
+                <span class="popover-action-left">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  <span class="popover-action-text">
+                    <strong>新建对话</strong>
+                    <small>开始新的学习会话</small>
+                  </span>
+                </span>
+              </button>
+              <button id="btn-compact" type="button" class="popover-action-btn chat-only-hidden" role="menuitem" title="保留界面记录，重置发送给 AI 的历史上下文">
+                <span class="popover-action-left">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8Z" />
+                  </svg>
+                  <span class="popover-action-text">
+                    <strong>轻装续聊</strong>
+                    <small>省 Token 重置底层上下文</small>
+                  </span>
+                </span>
+                <span id="turn-badge" class="turn-badge chat-only-hidden">0 轮</span>
+              </button>
+              <button id="btn-open-api-pop" type="button" class="popover-action-btn" role="menuitem">
+                <span class="popover-action-left">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                  </svg>
+                  <span class="popover-action-text">
+                    <strong>API 与模型配置</strong>
+                    <small>切换厂商、赛道与思考强度</small>
+                  </span>
+                </span>
+              </button>
+              <div class="popover-divider" aria-hidden="true"></div>
+              <div class="popover-section-label">外观主题</div>
+              <button type="button" class="theme-option" data-theme-pref="system" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" />
+                  <line x1="12" y1="17" x2="12" y2="21" />
+                </svg>
+                <span>跟随系统</span>
+              </button>
+              <button type="button" class="theme-option active" data-theme-pref="light" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2" />
+                  <path d="M12 20v2" />
+                  <path d="M4.93 4.93l1.41 1.41" />
+                  <path d="M17.66 17.66l1.41 1.41" />
+                </svg>
+                <span>晴空晨雾</span>
+                <span class="theme-swatch swatch-light" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="theme-option" data-theme-pref="dark" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+                <span>星芒夜幕</span>
+                <span class="theme-swatch swatch-dark" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="theme-option" data-theme-pref="paper" role="menuitem">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+                <span>暖纸墨韵</span>
+                <span class="theme-swatch swatch-paper" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 未配置 API 轻提示横幅（非空会话时显示，可关闭） -->
+      <div id="sync-banner" class="sync-banner hidden"></div>
+
+      <!-- 对话舞台 -->
+      <div class="chat-stage">
+        <section id="messages" class="messages" role="log" aria-label="对话内容"></section>
+
+        <div class="composer-dock">
+          <!-- 空态欢迎头 -->
+          <div id="welcome-hero" class="welcome-hero">
+            <div class="welcome-badge glass glass-strong" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+                <g transform="translate(32 36.7)">
+                  <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.34" transform="rotate(240)" />
+                  <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.62" transform="rotate(120)" />
+                  <path d="M0 -4.73 L-8.2 9.47 L24.6 9.47 L20.5 16.57 L-20.5 16.57 L-8.2 -4.73 Z" fill="currentColor" opacity="0.98" />
+                </g>
+              </svg>
+            </div>
+            <h1 id="welcome-title">今天想攻克什么数学题？</h1>
+            <p id="welcome-desc">拍一张手写解答，本机智能体帮你验算、画图、逐行批改，并用 FSRS 调度到期重刷。</p>
+
+            <!-- 首次上手引导卡（无 API Key 时展示，不阻塞浏览错题与技能） -->
+            <div id="first-launch-banner" class="first-launch-banner glass hidden">
+              <div class="first-launch-copy">
+                <strong>自带 API Key，零服务器隐私安全</strong>
+                <small>支持 DeepSeek / Gemini / 硅基流动 / 百炼 / OpenRouter / 中转站</small>
+              </div>
+              <div class="first-launch-actions">
+                <button id="btn-first-launch-config" type="button" class="btn-first-launch-cta">配置你的 API Key（1分钟上手）</button>
+                <button id="btn-first-launch-dismiss" type="button" class="btn-icon-xs" aria-label="暂时收起" title="暂时收起">×</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 空态 2×2 快捷指令磁贴 -->
+          <div id="empty-shortcuts" class="empty-shortcuts" aria-label="快捷指令"></div>
+
+          <!-- 底部输入区 -->
+          <footer class="composer-wrap">
+            <button id="btn-scroll-bottom" type="button" class="btn-scroll-bottom glass hidden" aria-label="回到底部" title="回到底部">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <polyline points="19 12 12 19 5 12" />
+              </svg>
+            </button>
+
+            <div id="slash-menu" class="slash-menu glass glass-strong hidden" role="listbox" aria-label="斜杠快捷指令"></div>
+
+            <div id="dock-shortcuts" class="dock-chips" aria-label="快捷指令"></div>
+
+            <div class="composer-card glass lens">
+              <div id="attachment-bar" class="attachment-bar hidden">
+                <div id="attachment-items" class="attachment-items"></div>
+                <button id="btn-img-quality" type="button" class="quality-pill" title="切换图片压缩长边清晰度">
+                  <span>1600px</span>
+                </button>
+              </div>
+
+              <div class="composer-input-row">
+                <textarea id="prompt-input" rows="1" placeholder="问点什么，或输入 / 选择指令"></textarea>
+                <div class="composer-send-col">
+                  <button id="btn-send" type="button" class="btn-send" aria-label="发送" title="发送">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="12" y1="19" x2="12" y2="5" />
+                      <polyline points="5 12 12 5 19 12" />
+                    </svg>
+                  </button>
+                  <button id="btn-stop" type="button" class="btn-stop glass glass-strong hidden" aria-label="停止" title="停止生成">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="composer-toolbar">
+                <button id="btn-attach" type="button" class="btn-tool-icon glass glass-clear" title="相册、拍照或上传文件" aria-label="添加附件">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                  </svg>
+                </button>
+
+                <button id="btn-slash-trigger" type="button" class="btn-tool-icon glass glass-clear" title="插入快捷指令 (/)" aria-label="快捷指令">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="15" y1="4" x2="9" y2="20" />
+                  </svg>
+                </button>
+
+                <button id="btn-model-trigger" type="button" class="model-trigger" title="配置 API、模型与思考强度">
+                  <span id="engine-dot" class="engine-dot unconfigured" aria-hidden="true"></span>
+                  <span id="model-trigger-label">配置 API Key</span>
+                  <svg class="caret-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+
+                <button id="btn-mode" type="button" class="mode-toggle readonly" title="切换只读安全审批 / 自动归档写入">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span>只读</span>
+                </button>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 全部本地化离线静态库，零外部 CDN 依赖 -->
+  <script src="./vendor/katex/katex.min.js"></script>
+  <script src="./vendor/marked.min.js"></script>
+  <script src="./vendor/purify.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
